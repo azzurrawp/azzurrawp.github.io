@@ -3,6 +3,8 @@
   "releaseNotes": "0.13.28: nel menu il tasto Manda il link ai genitori (WhatsApp): diretta privata o canale YouTube.",
   "params": {
     "gimbalSpeed": 0.3,
-    "zoomRampRate": 1.5
+    "zoomRampRate": 1.5,
+    "ytChannel1": "https://www.youtube.com/@fabiodecrescenzo1670",
+    "ytChannel2": "https://www.youtube.com/@AzzurraPallanuotoPRATO"
   }
 }
