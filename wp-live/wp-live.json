@@ -5,6 +5,7 @@
     "gimbalSpeed": 0.3,
     "zoomRampRate": 1.5,
     "ytChannel1": "https://www.youtube.com/@fabiodecrescenzo1670",
-    "ytChannel2": "https://www.youtube.com/@AzzurraPallanuotoPRATO"
+    "ytChannel2": "https://www.youtube.com/@AzzurraPallanuotoPRATO",
+    "autoAttackWidth": 7
   }
 }
