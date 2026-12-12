@@ -372,6 +372,9 @@ function esc(t){return String(t||'').replace(/[&<>"]/g,function(c){return {'&':'
 var DB=null,canSave=true;
 try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){canSave=false}
 if(!DB||!DB.matches)DB={matches:[],mute:false};
+// campi aggiunti da versioni successive: le partite già salvate sul dispositivo li ricevono qui
+function fixM(m){if(!m)return m;F.concat(['x']).forEach(function(f){if(!m[f]||m[f].length!=N){var a=z();(m.log||[]).forEach(function(e){if(e[0]==f&&e[1]>=0&&e[1]<N)a[e[1]]++});m[f]=a}});return m}
+try{DB.matches.forEach(fixM)}catch(e){}
 // recupero dati della versione precedente (una sola partita)
 try{var old=JSON.parse(localStorage.getItem('wp_app_v1'));if(old&&old.log&&old.log.length&&!DB.migr){
   DB.matches.push(blank({id:'old'+(old.upd||1),opp:old.opp,names:old.names,g:old.g,gu:old.gu,a:old.a,au:old.au,e:old.e,x:old.x,og:old.og,ogu:old.ogu,log:old.log,per:old.per,date:(old.start||'').slice(0,10)||undefined}))}DB.migr=1}catch(e){}
@@ -584,7 +587,7 @@ fitH();window.addEventListener('resize',fitH);document.getElementById('mpad').ad
 if(window.visualViewport)visualViewport.addEventListener('resize',fitH);setTimeout(fitH,500);setTimeout(fitH,2000);document.addEventListener('focusout',function(){setTimeout(fitH,400)});
 var rotOk=false;function rotCheck(){var el=document.getElementById('rot');if(!el)return;var need=!!S&&home.style.display=='none'&&document.getElementById('season').style.display!='flex'&&!rotOk&&!PH&&innerHeight>innerWidth&&innerWidth<700;el.style.display=need?'flex':'none'}
 window.addEventListener('resize',rotCheck);window.addEventListener('orientationchange',function(){setTimeout(rotCheck,300)});
-function all(){setTimeout(rotCheck,0);var sl=document.getElementById('swh');if(sl)sl.textContent=S.home?'🏠 IN CASA':'🚌 IN TRASFERTA';for(var i=0;i<N;i++){document.getElementById('cp'+i).className=document.getElementById('cq'+i).className=capCls(i,true);document.getElementById('cpx'+i).className=capCls(i,false);F.forEach(function(f){cell(f,i)});cell('x',i);nmShow(i)}oppIn.value=S.opp||'';totals()}
+function all(){fixM(S);setTimeout(rotCheck,0);var sl=document.getElementById('swh');if(sl)sl.textContent=S.home?'🏠 IN CASA':'🚌 IN TRASFERTA';for(var i=0;i<N;i++){document.getElementById('cp'+i).className=document.getElementById('cq'+i).className=capCls(i,true);document.getElementById('cpx'+i).className=capCls(i,false);F.forEach(function(f){cell(f,i)});cell('x',i);nmShow(i)}oppIn.value=S.opp||'';totals()}
 
 var lastRow=null;
 var AC=null,TONE={g:[880,1320],gu:[880,1320],og:[440,330],ogu:[440,330],a:[660,990],au:[660,990],e:[300,0],x:[300,0],ts:[520,390]};
@@ -923,7 +926,7 @@ listEl.addEventListener('click',function(e){var rs=e.target.closest('[data-rst]'
   if(del){var m=byId(del.dataset.del);if(!confirm('Eliminare la partita "'+title(m)+'"?'+(m.log.length?' Prima ne scarico una copia.':'')))return;
     if(m.log.length)backup('eliminata',m);DB.matches=DB.matches.filter(function(x){return x!==m});DB.encv='';persist();renderHome();return}
   var c=e.target.closest('.card');if(c)openMatch(c.dataset.id)});
-function openMatch(id){S=byId(id);if(!S)return;if(!VIEW){tApply(S);clsLoad()}NLU=false;if(VIEW){document.getElementById('season').style.display='none';try{history.pushState({v:1},'',location.href)}catch(e){}}lastRow=null;[].forEach.call(document.querySelectorAll('#g .last'),function(x){x.classList.remove('last')});document.getElementById('last').textContent=(S.done||(S.remote&&!DB.gh))?(S.done?'Partita conclusa':'Partita in corso')+' · sola lettura':(S.gio?S.gio+' · ':'')+fdate(S);
+function openMatch(id){S=byId(id);if(!S)return;fixM(S);if(!VIEW){tApply(S);clsLoad()}NLU=false;if(VIEW){document.getElementById('season').style.display='none';try{history.pushState({v:1},'',location.href)}catch(e){}}lastRow=null;[].forEach.call(document.querySelectorAll('#g .last'),function(x){x.classList.remove('last')});document.getElementById('last').textContent=(S.done||(S.remote&&!DB.gh))?(S.done?'Partita conclusa':'Partita in corso')+' · sola lettura':(S.gio?S.gio+' · ':'')+fdate(S);
   var ro=!!(S.done||(S.remote&&!DB.gh));document.body.classList.toggle('ro',ro);document.getElementById('rob').style.visibility=DB.gh?'':'hidden';all();home.style.display='none';goFS();liveBadge();liveDot();
   ftUI();if(!S.done&&!S.log.length){toast((S.gio?S.gio+': ':'')+title(S)+' – pronta a registrare');if(!ro&&S.foto===undefined)ftAsk()}}
 // ---------- cruscotto statistiche: stagione + una scheda per partita ----------
@@ -1578,7 +1581,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=116,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=117,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
