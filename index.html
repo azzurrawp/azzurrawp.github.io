@@ -144,7 +144,7 @@ body.ro #rob{display:inline-block}
 #top{gap:6px!important}#top button{padding:0 10px!important}#last{flex:1 1 0;min-width:0}#top input{width:110px}
 body.pend-g #g .c:not([data-f="g"]),body.pend-gu #g .c:not([data-f="gu"]){opacity:.25}
 body.pend-g #g .c[data-f="g"],body.pend-gu #g .c[data-f="gu"]{box-shadow:inset 0 0 0 3px #ffd600;background:#fffde7!important}
-#g .c.pend{background:#ffd600!important;opacity:1!important}body #g .c.pno{box-shadow:none!important;background:none!important;opacity:.25!important}
+#g .c.pend{background:#ffd600!important;opacity:1!important}#g .pendr{background:#ffd600!important}#g .hit{background:#ffe95e!important;transition:none}#g .pendr input,#g .hit input{background:transparent}body #g .c.pno{box-shadow:none!important;background:none!important;opacity:.25!important}
 #rgb{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:20;background:#ffd600;color:#3e2723;border-radius:14px;padding:8px 10px 8px 18px;align-items:center;gap:14px;box-shadow:0 4px 18px rgba(0,0,0,.35);font-size:20px;font-weight:800;max-width:96vw}#rgb.on{display:flex!important}
 #hist{background:#455a64!important}
 #g #calh{padding:0;position:relative}#g #nlh{position:relative}#gob{position:absolute;left:0;right:0;top:0;height:100%;min-height:48px;z-index:3;border:0;border-radius:0 0 8px 0;padding:0;background:#2e7d32;color:#fff;font-size:clamp(16px,2.6vh,21px);font-weight:800;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}#gob small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;opacity:.95}html.view #gob,body.ro #gob{display:none!important}#msg button{margin-left:6px;border:0;border-radius:6px;background:#fff;color:#263238;font-size:16px;font-weight:800;padding:6px 12px}#ftb{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;font-size:clamp(15px,2.6vh,22px);line-height:1;font-weight:800;padding:0;background:#ffd600!important;color:#3e2723!important;animation:pl 1.6s infinite;display:flex;flex-direction:column;align-items:center;justify-content:center}#ftb small{font-size:10px;line-height:1.1;text-transform:uppercase}html.view #ftb,body.ro #ftb{display:none!important}
@@ -598,18 +598,20 @@ function beep(f,sign){if(DB.mute)return;try{AC=AC||new (window.AudioContext||win
   var fr=sign>0?TONE[f]:[220,0],t=AC.currentTime;fr.forEach(function(hz,k){if(!hz)return;var o=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=hz;
   gn.gain.setValueAtTime(0.0001,t+k*.09);gn.gain.exponentialRampToValueAtTime(0.5,t+k*.09+.01);gn.gain.exponentialRampToValueAtTime(0.0001,t+k*.09+.12);o.connect(gn);gn.connect(AC.destination);o.start(t+k*.09);o.stop(t+k*.09+.13)})}catch(e){}}
 function pairFx(ids){ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;el.classList.remove('pair');void el.offsetWidth;el.classList.add('pair');clearTimeout(el._pt);el._pt=setTimeout(function(){el.classList.remove('pair')},3000)})}
+function hitRow(i,opp){(opp?['nx'+i]:['n'+i,'m'+i]).forEach(function(id){var el=document.getElementById(id);if(!el)return;el.classList.add('hit');clearTimeout(el._ht);el._ht=setTimeout(function(){el.classList.remove('hit')},3000)})}
 function fb(f,i,sign){beep(f,sign);if(PH&&navigator.vibrate){try{navigator.vibrate(sign>0?35:[25,50,25])}catch(e){}}
   var who=(f=='rs')?'Azzurra':(f=='ors')?(S.opp||'Avversario'):(f=='og'||f=='ogu')?(S.opp||'Avversario'):(f=='x'?'Avv. cal. '+(i+1):(i+1)+' '+(S.names[i]||''));
   document.getElementById('last').textContent=(sign>0?'✓ ':'− ')+LBL[f]+' · '+who+' · '+S.per+'T';
   var el=document.getElementById(f+i);if(f=='og'||f=='ogu'||!el)return;el.classList.add('flash');setTimeout(function(){el.classList.remove('flash')},250);
   if(f!='x'){var rw=[document.getElementById('n'+i),document.getElementById('m'+i)];F.forEach(function(k){if(k!=f)rw.push(document.getElementById(k+i))});
    rw.forEach(function(x){x.classList.add('rowfl')});setTimeout(function(){rw.forEach(function(x){x.classList.remove('rowfl')})},250)}
+  if(sign>0)hitRow(i,f=='x');
   if(f!='x'){if(lastRow)lastRow.classList.remove('last');lastRow=document.getElementById('n'+i);lastRow.classList.add('last')}}
 // assist -> gol: l'assist resta "in attesa" finché non si tocca il marcatore (stesso tipo, giocatore diverso)
 var PEND=null,GOALOF={a:'g',au:'gu'};
-function pendUI(){var b=document.body;b.classList.remove('pend-g','pend-gu');[].forEach.call(document.querySelectorAll('#g .pend,#g .pno'),function(x){x.classList.remove('pend');x.classList.remove('pno')});
+function pendUI(){var b=document.body;b.classList.remove('pend-g','pend-gu');[].forEach.call(document.querySelectorAll('#g .pend,#g .pno,#g .pendr'),function(x){x.classList.remove('pend');x.classList.remove('pno');x.classList.remove('pendr')});
   var u=document.getElementById('undo');
-  if(PEND){b.classList.add('pend-'+GOALOF[PEND.f]);document.getElementById(PEND.f+PEND.i).classList.add('pend');document.getElementById(GOALOF[PEND.f]+PEND.i).classList.add('pno');u.textContent='✕ Annulla assist';
+  if(PEND){b.classList.add('pend-'+GOALOF[PEND.f]);document.getElementById(PEND.f+PEND.i).classList.add('pend');document.getElementById(GOALOF[PEND.f]+PEND.i).classList.add('pno');document.getElementById('n'+PEND.i).classList.add('pendr');document.getElementById('m'+PEND.i).classList.add('pendr');u.textContent='✕ Annulla assist';
     document.getElementById('last').textContent='Assist di '+nm(PEND.i)+(PEND.f=='au'?' (uomo +)':'')+': tocca chi ha segnato in '+(PEND.f=='au'?'GOL uomo +':'GOL')}
   else u.textContent='↶ Annulla'}
 function nm(i){return (i+1)+' '+(S.names[i]||'')}
@@ -729,7 +731,7 @@ function add(f,i,ok){if(S.done)return;shotEnd();
   if(PEND){
     if(f!==GOALOF[PEND.f]){toast('Prima tocca il marcatore in '+(PEND.f=='au'?'GOL uomo +':'GOL')+' (oppure Annulla assist)');beep('e',-1);return}
     if(i===PEND.i){toast('Il marcatore deve essere diverso da chi ha fatto l\'assist');beep('e',-1);return}
-    if(RIG)rigEnd('Rigore chiuso senza esito');var L=Date.now();rec(PEND.f,PEND.i,L);rec(f,i,L);var pa=PEND;PEND=null;pendUI();totals();save();fb(f,i,1);pairFx([pa.f+pa.i,f+i]);
+    if(RIG)rigEnd('Rigore chiuso senza esito');var L=Date.now();rec(PEND.f,PEND.i,L);rec(f,i,L);var pa=PEND;PEND=null;pendUI();totals();save();fb(f,i,1);hitRow(pa.i);pairFx([pa.f+pa.i,f+i]);
     document.getElementById('last').textContent='✓ Gol di '+nm(i)+' · assist '+nm(pa.i)+' · '+S.per+'T';return}
   if(f=='ts'&&(S.e[i]>=3||defOut(S,'e',i))){beep('e',-1);toast('Calotta '+(i+1)+': è fuori');return}
   if(f=='a'||f=='au'){if(S.e[i]>=3||defOut(S,'e',i)){toast('Calotta '+(i+1)+': è fuori');return}
@@ -1584,7 +1586,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=117,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=118,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
