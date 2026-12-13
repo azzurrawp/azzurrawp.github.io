@@ -347,6 +347,7 @@ body.ph-and .phpl button{border-radius:20px;background:#e3e9f8;color:#001b47}bod
     <button class="btn mi" id="hnew">➕ Nuova partita</button>
     <button class="btn mi" id="himp" style="background:#2e7d32">📂 Ripristina copia (file)</button>
     <button class="btn mi" id="mtok" style="background:#455a64">🔑 Codice di pubblicazione</button>
+    <button class="btn mi" id="mus" style="background:#455a64">🏷 Nome della squadra</button>
     <button class="btn mi" id="fs" style="background:#455a64">⛶ Schermo intero</button>
     <button class="btn mi" id="mpad" style="background:#607d8b">↕ Margine in basso</button>
     <button class="btn mi" id="mclose" style="background:#90a4ae">Chiudi</button>
@@ -524,8 +525,10 @@ function liveKick(now){if(!DB.gh||!DB.pin||!S||!window.crypto||!crypto.subtle)re
 function liveSet(ok){var was=liveOk;liveOk=ok;if(ok)liveOkAt=Date.now();liveDot();if(!S||S.done)return;if(ok===false&&was!==false)toast('Diretta interrotta: tablet senza internet',4000);else if(ok===true&&was===false)toast('Diretta ripresa',2500)}
 function liveTap(){var a=liveOkAt?Math.round((Date.now()-liveOkAt)/1000):-1,t=a<0?'':a<60?' · ultimo invio '+a+' secondi fa':' · ultimo invio '+Math.round(a/60)+' minuti fa';
   toast(liveOk===true?'Diretta attiva'+t:liveOk===false?'Diretta ferma: tablet senza internet'+(a<0?'':t):'Diretta pronta: il primo invio parte alla prima azione',3500)}
+var US_DEF='Azzurra Nuoto Prato';function usName(){return (DB.us&&String(DB.us).trim())||US_DEF}
 function liveSend(m){if(!navigator.onLine){liveSet(false);return}liveLast=Date.now();tApply(m);
   var snap={};for(var k in m)if(k!='remote'&&k!='sent'&&k!='liveAt')snap[k]=m[k];
+  snap.us=usName(); // nome completo della nostra squadra, per il tabellone di WP Live
   liveSeal({t:Date.now(),m:snap}).then(function(enc){return liveTopic().then(function(tp){return fetch(LIVE+tp,{method:'POST',body:JSON.stringify(enc)})})})
    .then(function(r){liveSet(r.ok)}).catch(function(){liveSet(false)})}
 // chi consulta riceve gli aggiornamenti (controllo ogni 8 secondi con l'app aperta)
@@ -1467,6 +1470,11 @@ var menu=document.getElementById('menu');
 document.getElementById('hset').addEventListener('click',function(){menu.style.display='flex'});
 document.getElementById('mclose').addEventListener('click',function(){menu.style.display='none'});
 menu.addEventListener('click',function(e){if(e.target===menu||e.target.closest('.mi'))menu.style.display='none'},true);
+document.getElementById('mus').addEventListener('click',function(){
+  var c=prompt('IMPOSTAZIONI\n\nNome completo della nostra squadra.\nCompare sul tabellone della diretta WP Live.\nLascia vuoto per tornare a "'+US_DEF+'".',usName());if(c===null)return;
+  c=c.trim().slice(0,40);if(c)DB.us=c;else delete DB.us;persist();usUI();toast('Nome della squadra: '+usName());if(S&&!VIEW)liveKick(true)});
+function usUI(){var b=document.getElementById('mus');if(b)b.textContent='🏷 Nome della squadra: '+usName()}
+usUI();
 document.getElementById('mtok').addEventListener('click',function(){
   var c=prompt('IMPOSTAZIONI\n\nCodice di pubblicazione (solo per chi registra le partite).\nLascia vuoto per disattivare la pubblicazione su questo dispositivo.',DB.gh?'(attivo – scrivi un nuovo codice per cambiarlo)':'');
   if(c===null)return;c=c.trim();if(c.indexOf('(attivo')==0)return;DB.gh=c||'';if(c)DB.matches.forEach(function(m){if(m.remote){m.remote=false;m.sent=m.upd}});persist();renderHome();updSave();toast(c?'Pubblicazione attivata':'Pubblicazione disattivata');if(c)publish(true)});
@@ -1589,7 +1597,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=120,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=121,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
