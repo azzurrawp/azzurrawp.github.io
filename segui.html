@@ -345,6 +345,7 @@ body.ph-and .phpl button{border-radius:20px;background:#e3e9f8;color:#001b47}bod
     <button class="btn mi" id="hnew">➕ Nuova partita</button>
     <button class="btn mi" id="himp" style="background:#2e7d32">📂 Ripristina copia (file)</button>
     <button class="btn mi" id="mtok" style="background:#455a64">🔑 Codice di pubblicazione</button>
+    <button class="btn mi" id="mteam" style="background:#455a64">👥 Squadra</button>
     <button class="btn mi" id="mus" style="background:#455a64">🏷 Nome della squadra</button>
     <button class="btn mi" id="fs" style="background:#455a64">⛶ Schermo intero</button>
     <button class="btn mi" id="mpad" style="background:#607d8b">↕ Margine in basso</button>
@@ -360,7 +361,26 @@ body.ph-and .phpl button{border-radius:20px;background:#e3e9f8;color:#001b47}bod
 (function(){
 var VIEW=/segui/.test(location.pathname); // pagina per allenatore e dirigenti: solo visualizzazione
 if(VIEW)document.documentElement.classList.add('view');
-var N=15,KEY='wp_app_v2',F=['g','gu','a','au','e','ts'],TS_FROM='2026-12-12';function tsOn(m){return (m.date||'')>=TS_FROM}function isGK(i){return i==0||i==12}function tsL(i){return isGK(i)?'Parata':'Tiro sbagliato/parato'}function shCell(t){var a=[];if(t.sg+t.ts)a.push(t.sg+' / '+(t.sg+t.ts));if(t.sv||t.gc)a.push(t.sk+t.gc&&t.sk==t.sv?t.sv+' / '+(t.sk+t.gc)+' parate':t.sv+(t.sv==1?' parata':' parate')+(t.sk+t.gc?' ('+t.sk+' / '+(t.sk+t.gc)+' dalla 6ª g.)':''));return a.join(' · ')||'–'}function gkNow(m){m=m||S;if(!m||!m.log)return -1;for(var k=m.log.length-1;k>=0;k--)if(m.log[k][0]=='pk')return m.log[k][1];return -1}
+// ---------- più squadre: ogni squadra ha il suo codice, i suoi file sul sito (cartella t/<id>/) e il suo archivio sul dispositivo ----------
+// La U16, nata per prima, resta nella cartella principale con l'archivio di sempre: per lei non cambia nulla.
+var TEAM='',KPEND=null;try{TEAM=localStorage.getItem('wp_team')||''}catch(e){}
+function teamKey(id){return 'wp_app_v2'+(id?'_'+id:'')}
+function teamList(){var l=[];try{l=JSON.parse(localStorage.getItem('wp_teams')||'[]')}catch(e){}if(!l.some(function(t){return t.id===''}))l.unshift({id:'',name:'U16'});return l}
+function teamReg(id,name){var l=teamList(),t=null;l.forEach(function(x){if(x.id===id)t=x});if(!t){t={id:id,name:name||'Squadra'};l.push(t)}else if(name)t.name=name;try{localStorage.setItem('wp_teams',JSON.stringify(l))}catch(e){}}
+function teamPin(id){try{var d=JSON.parse(localStorage.getItem(teamKey(id)));return (d&&d.pin)||''}catch(e){return ''}}
+function teamResolve(pin){if(!window.crypto||!crypto.subtle)return Promise.reject(0);
+  return crypto.subtle.digest('SHA-256',new TextEncoder().encode('azzurrawp-team|'+pin)).then(function(h){var id=[].map.call(new Uint8Array(h),function(b){return ('0'+b.toString(16)).slice(-2)}).join('').slice(0,16);
+    return fetch('t/'+id+'/distinte.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?id:''})})}
+function teamGo(id){try{localStorage.setItem('wp_team',id)}catch(e){}location.reload()}
+function teamAdd(id,pin,gh){var d=null;try{d=JSON.parse(localStorage.getItem(teamKey(id)))}catch(e){}if(!d||!d.matches)d={matches:[],mute:false};d.pin=pin;d.encv='';d.statv='';if(!d.gh&&gh)d.gh=gh;
+  try{localStorage.setItem(teamKey(id),JSON.stringify(d))}catch(e){}teamReg(id);teamGo(id)}
+// link con il codice (#k=…): si apre la squadra giusta; un codice mai visto su questo dispositivo viene prima riconosciuto (serve internet)
+(function(){try{var km=location.hash.match(/k=([0-9A-Za-z]+)/);if(!km)return;var pin=km[1],hit=null;
+  teamList().forEach(function(t){if(hit===null&&teamPin(t.id)===pin)hit=t.id});
+  if(hit===null){var M={};try{M=JSON.parse(localStorage.getItem('wp_tmap')||'{}')}catch(e){}if(M.hasOwnProperty(pin))hit=M[pin]}
+  if(hit!==null){if(hit!==TEAM){TEAM=hit;try{localStorage.setItem('wp_team',hit)}catch(e){}}return}
+  KPEND=pin}catch(e){}})();
+var N=15,KEY=teamKey(TEAM),TBASE=TEAM?'t/'+TEAM+'/':'',TKP=TEAM?TEAM+'_':'',F=['g','gu','a','au','e','ts'],TS_FROM='2026-12-12';function tsOn(m){return (m.date||'')>=TS_FROM}function isGK(i){return i==0||i==12}function tsL(i){return isGK(i)?'Parata':'Tiro sbagliato/parato'}function shCell(t){var a=[];if(t.sg+t.ts)a.push(t.sg+' / '+(t.sg+t.ts));if(t.sv||t.gc)a.push(t.sk+t.gc&&t.sk==t.sv?t.sv+' / '+(t.sk+t.gc)+' parate':t.sv+(t.sv==1?' parata':' parate')+(t.sk+t.gc?' ('+t.sk+' / '+(t.sk+t.gc)+' dalla 6ª g.)':''));return a.join(' · ')||'–'}function gkNow(m){m=m||S;if(!m||!m.log)return -1;for(var k=m.log.length-1;k>=0;k--)if(m.log[k][0]=='pk')return m.log[k][1];return -1}
 function gkUI(){[0,12].forEach(function(i){var el=document.getElementById('n'+i);if(el)el.classList.toggle('gkin',!!S&&gkNow(S)===i)})}
 function gkSet(i,at){if(!S||S.done||gkNow(S)===i)return;var e=['pk',i,S.per,Date.now()];if(at!=null&&S.log[at]){e[3]=S.log[at][3]-1;e[2]=S.log[at][2];S.log.splice(at,0,e)}else S.log.push(e);
   totals();save();document.getElementById('last').textContent='✓ In porta: '+nm(i)+' · '+S.per+'T';if(PH)phKick()}
@@ -405,7 +425,7 @@ function merge(list){var n=0,u=0;list.forEach(function(m){if(!m)return;var ex=m.
 // iPhone/iPad: l'app aggiunta alla Home non condivide i dati con Safari e parte dall'indirizzo salvato:
 // lasciamo il codice nell'indirizzo e togliamo il manifest, così l'icona salva il link completo
 var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-try{var km=location.hash.match(/k=([0-9A-Za-z]+)/);if(km){if(DB.pin!==km[1]){DB.pin=km[1];DB.encv='';DB.statv=''}persist();
+try{var km=KPEND?null:location.hash.match(/k=([0-9A-Za-z]+)/);if(km){if(DB.pin!==km[1]){DB.pin=km[1];DB.encv='';DB.statv=''}persist();
   if(IOS){var ml=document.querySelector('link[rel="manifest"]');if(ml)ml.parentNode.removeChild(ml);history.replaceState(null,'',location.pathname+'#k='+km[1])}
   else if(!VIEW)history.replaceState(null,'',location.pathname)}}catch(e){}
 try{var hm=location.hash.match(/d=([^&]+)/);if(hm){var r=merge(JSON.parse(decodeURIComponent(hm[1])).matches||[]);
@@ -420,15 +440,17 @@ function decrypt(o,pin){var c=crypto.subtle;return c.importKey('raw',new TextEnc
   .then(function(buf){return JSON.parse(new TextDecoder().decode(buf))})}
 var MV=3; // aumentare quando merge() impara a leggere nuovi campi delle distinte (es. referto)
 function syncDistinte(ask){if(!window.crypto||!crypto.subtle)return Promise.resolve();
-  return fetch('distinte.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(o){
+  return fetch(TBASE+'distinte.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(o){
     if(!DB.pin){if(!ask)return;var p=prompt('Codice squadra (si inserisce una sola volta):');if(!p)return;DB.pin=p.trim()}
     if(DB.encv===o.data&&DB.mv===MV&&!ask)return;
     return decrypt(o,DB.pin).then(function(d){
       DB.rdone=DB.rdone||{};(d.resets||[]).forEach(function(x){var m=byId(x.id),k=x.id+'@'+x.at;if(!m||DB.rdone[k])return;DB.rdone[k]=1;
         if((m.upd||0)<x.at&&(m.log.length||(m.go&&m.go.length))){F.concat(['x']).forEach(function(f){m[f]=z()});m.og=0;m.ogu=0;m.log=[];delete m.corr;delete m.go;m.per=1;m.done=false;m.upd=Date.now();if(S&&S.id==m.id){all();totals();goUI()}}});
+      if(d.team)DB.team=d.team;DB.usd=d.us||'';teamReg(TEAM,TL());teamUI();
       var r=merge(d.matches||[]);DB.encv=o.data;DB.mv=MV;persist();renderHome();try{if(S)all()}catch(e){}fetchStats();publish(false);
       if(r[0]||ask)toast('Distinte aggiornate: '+r[0]+' nuove, '+r[1]+' controllate')},
-      function(){DB.pin='';persist();toast('Codice squadra errato');if(ask)setTimeout(function(){syncDistinte(true)},800)})
+      function(){var bad=DB.pin,gh=DB.gh,no=function(){toast('Codice squadra errato');if(ask)setTimeout(function(){syncDistinte(true)},800)};DB.pin='';persist();
+        teamResolve(bad).then(function(id){if(id!==TEAM&&(id||teamPin('')===bad||!teamPin('')))teamAdd(id,bad,gh);else no()},no)})
   }).catch(function(){})}
 
 // ---------- statistiche condivise: pubblicazione cifrata su GitHub (solo con internet) ----------
@@ -445,7 +467,7 @@ function encrypt(obj,pin){var c=crypto.subtle,salt=crypto.getRandomValues(new Ui
   .then(function(k){return c.deriveKey({name:'PBKDF2',salt:salt,iterations:IT,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt'])})
   .then(function(key){return c.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(JSON.stringify(obj)))})
   .then(function(ct){return {v:1,it:IT,salt:u8b64(salt),iv:u8b64(iv),data:u8b64(new Uint8Array(ct))}})}
-var API='https://api.github.com/repos/azzurrawp/azzurrawp.github.io/contents/stats.enc',busy=false;
+var API='https://api.github.com/repos/azzurrawp/azzurrawp.github.io/contents/'+TBASE+'stats.enc',busy=false;
 function publish(manual){
   if(!DB.gh){if(manual)toast('Pubblicazione non attiva su questo dispositivo');return}
   if(!DB.pin){if(manual)toast('Inserisci prima il codice squadra');return}
@@ -462,7 +484,7 @@ function publish(manual){
   .catch(function(e){busy=false;if(e==401||e==403){toast('Codice di pubblicazione non valido');}else if(manual)toast('Pubblicazione non riuscita, riprovo più tardi')})}
 // chi consulta (allenatore, dirigenti): scarica le statistiche pubblicate
 function fetchStats(){if(!DB.pin||!navigator.onLine||!window.crypto||!crypto.subtle)return;
-  fetch('stats.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(o){
+  fetch(TBASE+'stats.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(o){
     if(DB.statv===o.data)return;return decrypt(o,DB.pin).then(function(d){var n=0;
       (d.matches||[]).forEach(function(rm){var l=byId(rm.id);
         if(!l){var b=blank(rm);b.remote=true;b.sent=rm.upd;DB.matches.push(b);n++;return}
@@ -535,7 +557,9 @@ function liveKick(now){if(!DB.gh||!DB.pin||!S||!window.crypto||!crypto.subtle)re
 function liveSet(ok){var was=liveOk;liveOk=ok;if(ok)liveOkAt=Date.now();liveDot();if(!S||S.done)return;if(ok===false&&was!==false)toast('Diretta interrotta: tablet senza internet',4000);else if(ok===true&&was===false)toast('Diretta ripresa',2500)}
 function liveTap(){var a=liveOkAt?Math.round((Date.now()-liveOkAt)/1000):-1,t=a<0?'':a<60?' · ultimo invio '+a+' secondi fa':' · ultimo invio '+Math.round(a/60)+' minuti fa';
   toast(liveOk===true?'Diretta attiva'+t:liveOk===false?'Diretta ferma: tablet senza internet'+(a<0?'':t):'Diretta pronta: il primo invio parte alla prima azione',3500)}
-var US_DEF='Azzurra Nuoto Prato';function usName(){return (DB.us&&String(DB.us).trim())||US_DEF}
+var US_DEF='Azzurra Nuoto Prato';function usName(){return (DB.us&&String(DB.us).trim())||DB.usd||US_DEF}
+function TL(){return DB.team||(TEAM?'':'U16')}
+function teamUI(){try{var b=document.getElementById('mteam');if(b)b.textContent='👥 Squadra: '+(TL()||'…')+' · cambia';var h=document.querySelector('#home header h1');if(h&&h.firstChild&&h.firstChild.nodeType==3)h.firstChild.nodeValue='Azzurra WP Stat'+(teamList().length>1||TEAM?' · '+TL():'');if(VIEW){document.title='Azzurra '+TL()+' · Statistiche';var sh=document.querySelector('#season h1');if(sh&&/Statistiche$/.test(sh.textContent))sh.textContent='📊 Azzurra '+TL()+' · Statistiche'}if(typeof usUI=='function')usUI()}catch(e){}}
 function liveSend(m){if(!navigator.onLine){liveSet(false);return}liveLast=Date.now();tApply(m);
   var snap={};for(var k in m)if(k!='remote'&&k!='sent'&&k!='liveAt')snap[k]=m[k];
   snap.us=usName(); // nome completo della nostra squadra, per il tabellone di WP Live
@@ -1199,28 +1223,28 @@ PDF.prototype.out=function(){var parts=[],off=0,xref=[],objs=[],self=this;
   return new Blob(parts.map(function(x){return typeof x=='string'?bin(x):x}),{type:'application/pdf'})};
 // ---------- nomi dei file ----------
 function fsafe(t){return String(t).replace(/ª/g,'a').replace(/º/g,'o').replace(/[–—]/g,'-').replace(/[\\/:*?"<>|#%]/g,'-').replace(/\s+/g,' ').trim()}
-function fbase(m){var s=score(m);return fsafe('Azzurra U16 - '+(m.date||'')+(m.gio?' - '+m.gio:'')+' - vs '+(m.opp||'avversario')+' ('+(m.home?'casa':'trasferta')+') '+s[0]+'-'+s[1]+(m.done?'':' in corso'))}
+function fbase(m){var s=score(m);return fsafe('Azzurra '+TL()+' - '+(m.date||'')+(m.gio?' - '+m.gio:'')+' - vs '+(m.opp||'avversario')+' ('+(m.home?'casa':'trasferta')+') '+s[0]+'-'+s[1]+(m.done?'':' in corso'))}
 function season(){var d=new Date(),y=d.getFullYear();var ms=DB.matches.filter(function(m){return m.date});if(ms.length){var x=ms.map(function(m){return m.date}).sort()[0].split('-');y=+x[0];if(+x[1]<8)y--}else if(d.getMonth()<7)y--;return y+'-'+String(y+1).slice(2)}
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function saveFile(name,blob){var coarse=false;try{coarse=matchMedia('(pointer:coarse)').matches}catch(e){}
   try{var file=new File([blob],name,{type:blob.type});if(coarse&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(function(){});return}}catch(e){}
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);toast('Scaricato: '+name)}
-function getPic(m){var K='wp_pic2_'+m.id+(m.picv?'_'+m.picv:''),c=null;try{localStorage.removeItem('wp_pic_'+m.id);c=localStorage.getItem(K)}catch(e){}if(c)return Promise.resolve(c);
+function getPic(m){var K='wp_pic2_'+TKP+m.id+(m.picv?'_'+m.picv:''),c=null;try{localStorage.removeItem('wp_pic_'+m.id);c=localStorage.getItem(K)}catch(e){}if(c)return Promise.resolve(c);
   if(!window.crypto||!crypto.subtle||!DB.pin)return Promise.reject(0);
-  return fetch('foto/'+encodeURIComponent(m.id)+'.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})
+  return fetch(TBASE+'foto/'+encodeURIComponent(m.id)+'.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})
     .then(function(o){return decrypt(o,DB.pin)}).then(function(d){try{localStorage.setItem(K,d.img)}catch(e){}return d.img})}
 function loadPics(){[].forEach.call(document.querySelectorAll('img[data-pic]'),function(im){if(im.src)return;var m=byId(im.dataset.pic);if(!m)return;getPic(m).then(function(d){im.src=d;im.parentNode.style.display=''},function(){})})}
 function pvPic(m){var b=openPV('Foto di squadra · '+title_(m),fbase(m)+' - Foto squadra.jpg','img');
   getPic(m).then(function(d){if(!PV)return;b.innerHTML='<img class="pvi" src="'+d+'" alt="Foto di squadra">';pzInit(b.firstChild);readyPV(function(){var x=atob(d.split(',')[1]),u=new Uint8Array(x.length);for(var i=0;i<x.length;i++)u[i]=x.charCodeAt(i);return new Blob([u],{type:'image/jpeg'})})},
     function(){b.innerHTML='<div class="pvw">Foto non disponibile: serve internet la prima volta</div>'})}
-function getRef(m){var K='wp_ref_'+m.id+(m.refv?'_'+m.refv:''),c=null;try{c=localStorage.getItem(K)}catch(e){}if(c)return Promise.resolve(c);
+function getRef(m){var K='wp_ref_'+TKP+m.id+(m.refv?'_'+m.refv:''),c=null;try{c=localStorage.getItem(K)}catch(e){}if(c)return Promise.resolve(c);
   if(!window.crypto||!crypto.subtle||!DB.pin)return Promise.reject(0);
-  return fetch('referti/'+encodeURIComponent(m.id)+'.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})
+  return fetch(TBASE+'referti/'+encodeURIComponent(m.id)+'.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})
     .then(function(o){return decrypt(o,DB.pin)}).then(function(d){try{localStorage.setItem(K,d.img)}catch(e){}return d.img})}
 function jpegInfo(dataUrl){return new Promise(function(ok,ko){var im=new Image();im.onload=function(){var b=atob(dataUrl.split(',')[1]),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);ok({b:u,w:im.naturalWidth,h:im.naturalHeight,el:im})};im.onerror=ko;im.src=dataUrl})}
 // ---------- disegno ----------
 var PC={blu:'#0b3d91',or:'#ef6c00',gr:'#2e7d32',rd:'#c62828',gy:'#546e7a',lg:'#eceff1',bl:'#e3ecfa',ob:'#fdeee2'};
-function pHead(P,t,sub){var p=P.p;P.rect(0,0,p.w,46,PC.blu);P.text(28,29,'AZZURRA NUOTO PRATO · U16',15,true,'#ffffff');P.text(p.w-28,29,t,11,false,'#ffffff','r');
+function pHead(P,t,sub){var p=P.p;P.rect(0,0,p.w,46,PC.blu);P.text(28,29,'AZZURRA NUOTO PRATO · '+TL().toUpperCase(),15,true,'#ffffff');P.text(p.w-28,29,t,11,false,'#ffffff','r');
   P.text(28,62+0,sub||'',8,false,PC.gy)}
 function pFoot(P){var p=P.p;P.text(28,p.h-18,'Generato il '+new Date().toLocaleString('it-IT')+' · Azzurra WP Stat · © Tutti i diritti riservati all\'autore',7.5,false,'#90a4ae');P.text(p.w-28,p.h-18,'pagina '+P.pages.length,7.5,false,'#90a4ae','r')}
 function pKpis(P,y,K,cols){var W=(P.p.w-56-(cols-1)*8)/cols,H=70;K.forEach(function(k,i){var c=i%cols,r=Math.floor(i/cols),x=28+c*(W+8),yy=y+r*(H+8);
@@ -1288,7 +1312,7 @@ function matchPDF(m){var P=new PDF(),o=mstat(m),k=analyze(m),O=m.opp||'Avversari
   return getRef(m).then(jpegInfo).then(function(im){P.page(im.w>im.h);pHead(P,'Referto');var p=P.p,mw=p.w-40,mh=p.h-100,s=Math.min(mw/im.w,mh/im.h);
     pParts(P,28,62,[['AZZURRA',PC.blu],[' – ','#455a64'],[m.opp||'','#e65100'],['  '+score(m)[0],PC.blu],[' – ','#455a64'],[score(m)[1]+'','#e65100'],['  · '+[m.gio,fdate(m),m.home?'In casa':'In trasferta'].filter(Boolean).join(' · '),PC.gy]],9);mh-=14;s=Math.min(mw/im.w,mh/im.h);P.image(im.b,im.w,im.h,(p.w-im.w*s)/2,70,im.w*s,im.h*s,im.el);pFoot(P);return P},function(){return P})}
 function seasonPDF(){var ms=DB.matches.filter(function(m){return m.log.length}).sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)}),P=new PDF();
-  P.page();pHead(P,'Statistiche stagione '+season());P.text(28,84,'AZZURRA U16 · Stagione '+season(),20,true,PC.blu);P.text(28,100,ms.length+(ms.length==1?' partita':' partite')+' registrate · dati al '+new Date().toLocaleDateString('it-IT'),9,false,PC.gy);
+  P.page();pHead(P,'Statistiche stagione '+season());P.text(28,84,'AZZURRA '+TL().toUpperCase()+' · Stagione '+season(),20,true,PC.blu);P.text(28,100,ms.length+(ms.length==1?' partita':' partite')+' registrate · dati al '+new Date().toLocaleDateString('it-IT'),9,false,PC.gy);
   var T={},o=[],W=0,Pa=0,L=0,S={A:0,B:0,gu:0,ou:0,gr:0,or:0,ast:0,ea:0,eb:0,ta:0,tb:0,su:0,in:0,da:0,db:0,prov:false},HM={c:0,t:0,cw:0,tw:0};
   ms.forEach(function(m){var s=mstat(m);if(m.done){if(s.A>s.B)W++;else if(s.A<s.B)L++;else Pa++}['A','B','gu','ou','gr','or','ast','ea','eb','ta','tb','su','in','da','db'].forEach(function(f){S[f]+=s[f]});if(s.prov)S.prov=true;
     if(m.home){HM.c++;if(m.done&&s.A>s.B)HM.cw++}else{HM.t++;if(m.done&&s.A>s.B)HM.tw++}
@@ -1329,8 +1353,8 @@ function pvRef(m,title){var b=openPV(title||('Referto · '+title_(m)),fbase(m)+'
     function(){b.innerHTML='<div class="pvw">Referto non disponibile: serve internet la prima volta</div>'})}
 // ---------- referto e foto di squadra caricati dal telefono (serve il codice di pubblicazione) ----------
 var UPT=null,UPB=false;
-function upQ(){try{return JSON.parse(localStorage.getItem('wp_upq')||'[]')}catch(e){return []}}
-function upQset(q){try{localStorage.setItem('wp_upq',JSON.stringify(q));return true}catch(e){return false}}
+function upQ(){try{return JSON.parse(localStorage.getItem('wp_upq'+(TEAM?'_'+TEAM:''))||'[]')}catch(e){return []}}
+function upQset(q){try{localStorage.setItem('wp_upq'+(TEAM?'_'+TEAM:''),JSON.stringify(q));return true}catch(e){return false}}
 function upBtns(){var on=!!(PH&&DB.gh&&S&&!(S.remote&&!DB.gh)),r=document.getElementById('upr'),p=document.getElementById('upp');if(!r)return;r.style.display=p.style.display=on?'':'none';if(!on)return;
   var q=upQ(),w=function(k){return q.some(function(x){return x.id==S.id&&x.k==k})};
   r.textContent=w('ref')?'Referto in attesa di invio':S.ref?'Sostituisci referto':'Carica referto';p.textContent=w('pic')?'Foto in attesa di invio':S.pic?'Sostituisci foto squadra':'Carica foto squadra'}
@@ -1342,13 +1366,13 @@ function upImage(file,k){return new Promise(function(ok,ko){var u=URL.createObje
     else{var z=Math.min(1,1800/Math.max(w,h));c.width=Math.round(w*z);c.height=Math.round(h*z)}
     var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))}catch(e){ko()}};im.src=u})}
 function upSend(){if(UPB)return;var q=upQ();if(!q.length||!DB.gh||!DB.pin||!navigator.onLine)return;var it=q[0],m=byId(it.id);if(!m){q.shift();upQset(q);upSend();return}
-  UPB=true;var path=(it.k=='ref'?'referti/':'foto/')+encodeURIComponent(it.id)+'.enc',url='https://api.github.com/repos/azzurrawp/azzurrawp.github.io/contents/'+path,H={Authorization:'Bearer '+DB.gh,Accept:'application/vnd.github+json'};
+  UPB=true;var path=TBASE+(it.k=='ref'?'referti/':'foto/')+encodeURIComponent(it.id)+'.enc',url='https://api.github.com/repos/azzurrawp/azzurrawp.github.io/contents/'+path,H={Authorization:'Bearer '+DB.gh,Accept:'application/vnd.github+json'};
   encrypt({img:it.img},DB.pin).then(function(enc){return fetch(url+'?t='+Date.now(),{headers:H,cache:'no-store'}).then(function(r){return r.status==404?{}:r.json()}).then(function(cur){
       var who={name:'Azzurra WP',email:'azzurrawp@users.noreply.github.com'},body={message:(it.k=='ref'?'Referto caricato ':'Foto di squadra caricata ')+new Date().toLocaleString('it-IT'),content:btoa(JSON.stringify(enc)),author:who,committer:who};if(cur.sha)body.sha=cur.sha;
       return fetch(url,{method:'PUT',headers:H,body:JSON.stringify(body)})})})
-  .then(function(r){UPB=false;if(!r.ok)throw r.status;var v=Date.now(),old=it.k=='ref'?'wp_ref_'+m.id+(m.refv?'_'+m.refv:''):'wp_pic2_'+m.id+(m.picv?'_'+m.picv:'');try{localStorage.removeItem(old)}catch(e){}
+  .then(function(r){UPB=false;if(!r.ok)throw r.status;var v=Date.now(),old=it.k=='ref'?'wp_ref_'+TKP+m.id+(m.refv?'_'+m.refv:''):'wp_pic2_'+TKP+m.id+(m.picv?'_'+m.picv:'');try{localStorage.removeItem(old)}catch(e){}
     m[it.k]=true;m[it.k+'v']=v;m.upd=v;var q2=upQ().filter(function(x){return !(x.id==it.id&&x.k==it.k)});upQset(q2);
-    try{localStorage.setItem((it.k=='ref'?'wp_ref_':'wp_pic2_')+m.id+'_'+v,it.img)}catch(e){}
+    try{localStorage.setItem((it.k=='ref'?'wp_ref_':'wp_pic2_')+TKP+m.id+'_'+v,it.img)}catch(e){}
     persist();publish(false);upBtns();if(home.style.display!='none')renderHome();toast((it.k=='ref'?'Referto caricato':'Foto di squadra caricata')+' ✓ visibile a tutti tra circa un minuto');if(q2.length)upSend()})
   .catch(function(e){UPB=false;toast(e==401||e==403?'Codice di pubblicazione non valido: immagine non caricata':'Invio non riuscito: riprovo quando torna la connessione')})}
 function upRemind(m){if(!PH||!DB.gh||!m||m.ref)return;setTimeout(function(){askBig({q:'Fotografa il referto',sub:'Partita terminata: carica ora la foto del referto, così resta insieme alle statistiche.',yes:'Carica referto',color:'#00838f',onYes:function(){upPick('ref',m)},onNo:function(){toast('Puoi caricarlo dopo dal Riepilogo della partita')}})},400)}
@@ -1413,15 +1437,15 @@ function dlMatch(id,what){var m=byId(id);if(!m)return;
   else if(what=='pic')pvPic(m);
   else if(what=='grid')pvPDF('Griglia · '+title_(m),fbase(m)+' - Griglia.pdf',function(){return gridPDF(m)});
   else if(what=='xls')pvXLS('Dati Excel · '+title_(m),fbase(m)+' - Dati.xlsx',seasonSheets([m]))}
-function dlSeason(what){var n='Azzurra U16 - Stagione '+season()+' - ';if(what=='pdf')pvPDF('Statistiche stagione '+season(),n+'Statistiche al '+today()+'.pdf',seasonPDF);else pvXLS('Dati Excel · stagione '+season(),n+'Dati al '+today()+'.xlsx',seasonSheets())}
+function dlSeason(what){var n='Azzurra '+TL()+' - Stagione '+season()+' - ';if(what=='pdf')pvPDF('Statistiche stagione '+season(),n+'Statistiche al '+today()+'.pdf',seasonPDF);else pvXLS('Dati Excel · stagione '+season(),n+'Dati al '+today()+'.xlsx',seasonSheets())}
 
 function seasonOpen(){return document.getElementById('season').style.display=='flex'}
 var autoDone={};function viewAuto(){if(!VIEW||S)return;DB.matches.forEach(function(m){if(isLive(m)&&!autoDone[m.id]){autoDone[m.id]=1;openMatch(m.id)}})}
 // ---------- classifica ufficiale del girone (classifica.json, letto dal sito FIN Toscana) ----------
-var CLS=null,CLSt=0;try{CLS=JSON.parse(localStorage.getItem('wp_class')||'null')}catch(e){}
+var CLS=null,CLSt=0;try{CLS=JSON.parse(localStorage.getItem('wp_class'+(TEAM?'_'+TEAM:''))||'null')}catch(e){}
 function clsLoad(force){if(!force&&Date.now()-CLSt<600000)return;CLSt=Date.now();
-  fetch('classifica.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.table||!d.table.length)return;
-    var ch=!CLS||CLS.chk!=d.chk;CLS=d;try{localStorage.setItem('wp_class',JSON.stringify(d))}catch(e){}
+  fetch(TBASE+'classifica.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.table||!d.table.length)return;
+    var ch=!CLS||CLS.chk!=d.chk;CLS=d;try{localStorage.setItem('wp_class'+(TEAM?'_'+TEAM:''),JSON.stringify(d))}catch(e){}
     if(S&&!VIEW&&tApply(S)&&DB.gh&&!S.done&&!S.remote&&(S.log.length||S.go))liveKick(true);
     if(ch&&DSEL=='class'&&document.getElementById('season').style.display!='none')showSeason(true)}).catch(function(){CLSt=0})}
 // ---------- nome ufficiale della partita per WP Live (campo t), dal calendario FIN già scaricato ----------
@@ -1456,7 +1480,7 @@ function showSeason(keep){setTimeout(rotCheck,0);var ms=DB.matches.filter(functi
   var CO=DSEL=='class',rv=ms.slice().reverse();if(CO){}else if(!rv.length)DSEL=null;else if(DSEL!='season'&&DSEL!='class'&&!ms.some(function(m){return m.id==DSEL}))DSEL=rv[0].id;clsLoad();
   var tb=function(m){var d=(m.date||'').split('-');return '<button data-dsel="'+esc(m.id)+'" class="'+(DSEL==m.id?'on':'')+'">'+(m.home?'🏠 ':'🚌 ')+(d.length==3?d[2]+'/'+d[1]+' ':'')+'<span class="cA">Azzurra</span> vs <span class="cB">'+esc(m.opp||'?')+'</span> <b>'+resH(m)+'</b></button>'},sbt='<button data-dsel="season" class="'+(DSEL=='season'?'on':'')+'">Stagione</button>';
   var tabs='<div id="dtabs">'+(rv.length?tb(rv[0]):'')+sbt+rv.slice(1).map(tb).join('')+'</div>';
-  var sh1=document.querySelector('#season h1');if(sh1)sh1.textContent=VIEW?(CO?'🏆 Azzurra U16 · Classifica':'📊 Azzurra U16 · Statistiche'):(CO?'🏆 Classifica':'📊 Statistiche stagione e partite');
+  var sh1=document.querySelector('#season h1');if(sh1)sh1.textContent=VIEW?(CO?'🏆 Azzurra '+TL()+' · Classifica':'📊 Azzurra '+TL()+' · Statistiche'):(CO?'🏆 Classifica':'📊 Statistiche stagione e partite');
   var scb=document.getElementById('scls');if(scb){scb.style.display=VIEW?'':'none';scb.textContent=CO?'📊 Statistiche':'🏆 Classifica';scb.style.background=CO?'#6a1b9a':'#b26a00'}
   var h=CO?classDash():!ms.length?'<div id="empty">Nessuna statistica ancora registrata.</div>':tabs+(DSEL=='class'?classDash():DSEL=='season'?seasonDash(ms):matchDash(byId(DSEL)));
   var sb=document.getElementById('sbody'),st=sb.scrollTop;sb.innerHTML=h+'<div class="leg">© 2026 Azzurra WP Stat · Tutti i diritti riservati all’autore · Uso privato, vietati copia e uso commerciale</div>';sb.scrollTop=keep?st:0;document.getElementById('season').style.display='flex'}
@@ -1464,11 +1488,11 @@ document.getElementById('sclose').addEventListener('click',function(){document.g
 document.getElementById('scls').addEventListener('click',function(){DSEL=DSEL=='class'?null:'class';showSeason()});
 document.getElementById('sbody').addEventListener('click',function(e){var tq=e.target.closest('[data-tl]');if(tq){trOpen(tq.dataset.tl);return}var rf=e.target.closest('[data-ref]');if(rf){showRef(byId(rf.dataset.ref));return}var dd=e.target.closest('[data-dl]');if(dd){var q=dd.dataset.dl.split(':');if(q[0]=='s')dlSeason(q[1]);else dlMatch(q.slice(1,-1).join(':'),q[q.length-1]);return}var ds=e.target.closest('[data-dsel]');if(ds){DSEL=ds.dataset.dsel;showSeason();return}var c=e.target.closest('[data-live]');if(c){document.getElementById('season').style.display='none';openMatch(c.dataset.live)}});
 // ---------- referto (foto cifrata sul sito, copia locale per l'uso offline) ----------
-function showRef(m){if(m&&m.ref){pvRef(m);return}if(!m||!m.ref)return;var v=document.getElementById('refv'),im=document.getElementById('refi'),K='wp_ref_'+m.id;
+function showRef(m){if(m&&m.ref){pvRef(m);return}if(!m||!m.ref)return;var v=document.getElementById('refv'),im=document.getElementById('refi'),K='wp_ref_'+TKP+m.id;
   document.getElementById('reft').textContent='Referto · '+title(m)+' · '+fdate(m);v.classList.remove('z');
   var open=function(src){im.src=src;v.style.display='flex'},c=null;try{c=localStorage.getItem(K)}catch(e){}
   if(c){open(c);return}if(!window.crypto||!crypto.subtle||!DB.pin){toast('Referto non disponibile');return}toast('Carico il referto…');
-  fetch('referti/'+encodeURIComponent(m.id)+'.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})
+  fetch(TBASE+'referti/'+encodeURIComponent(m.id)+'.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})
     .then(function(o){return decrypt(o,DB.pin)}).then(function(d){try{localStorage.setItem(K,d.img)}catch(e){}open(d.img)})
     .catch(function(){toast('Referto non disponibile: serve internet la prima volta')})}
 document.getElementById('refb').addEventListener('click',function(){showRef(S)});
@@ -1481,11 +1505,17 @@ document.getElementById('refc').addEventListener('click',function(){document.get
 document.getElementById('refz').addEventListener('click',function(){var v=document.getElementById('refv');v.classList.toggle('z');this.textContent=v.classList.contains('z')?'🔍 Adatta':'🔍 Ingrandisci'});
 function showHome(){setTimeout(rotCheck,0);document.getElementById('ft').classList.remove('on');FTend=null;document.getElementById('hl').classList.remove('on');if(RIG)rigEnd();if(SHOT){SHOT=null;rigUI()}if(VIEW){S=null;document.getElementById('ov').style.display='none';home.style.display='none';showSeason();return}if(PEND){PEND=null;pendUI()}S=null;if(swReload){location.reload();return}liveDot();document.getElementById('ov').style.display='none';renderHome();home.style.display='flex';publish(false)}
 document.getElementById('home2').addEventListener('click',function(){if(VIEW&&history.state&&history.state.v){history.back();return}showHome()});
-if(VIEW){var sh=document.querySelector('#season h1');if(sh)sh.textContent='📊 Azzurra U16 · Statistiche';document.title='Azzurra U16 · Statistiche'}
+if(VIEW){var sh=document.querySelector('#season h1');if(sh)sh.textContent='📊 Azzurra '+TL()+' · Statistiche';document.title='Azzurra '+TL()+' · Statistiche'}
 var menu=document.getElementById('menu');
 document.getElementById('hset').addEventListener('click',function(){menu.style.display='flex'});
 document.getElementById('mclose').addEventListener('click',function(){menu.style.display='none'});
 menu.addEventListener('click',function(e){if(e.target===menu||e.target.closest('.mi'))menu.style.display='none'},true);
+document.getElementById('mteam').addEventListener('click',function(){var l=teamList(),t='SQUADRA\n\n';
+  l.forEach(function(x,i){t+=(i+1)+' = '+(x.name||'Squadra')+(x.id===TEAM?'  (aperta ora)':'')+'\n'});t+='0 = aggiungi un\'altra squadra con il suo codice\n\nScrivi il numero:';
+  var c=prompt(t,'');if(c===null)return;c=c.trim();if(c==='0'){var p=prompt('Codice della squadra da aggiungere:','');if(!p)return;p=p.trim();var hit=null;l.forEach(function(x){if(hit===null&&teamPin(x.id)===p)hit=x.id});if(hit!==null){teamGo(hit);return}
+    toast('Controllo il codice…');teamResolve(p).then(function(id){if(id||!teamPin(''))teamAdd(id,p,DB.gh);else toast('Codice squadra non riconosciuto')},function(){toast('Serve internet per aggiungere una squadra')});return}
+  var k=parseInt(c,10)-1;if(!(k>=0&&k<l.length)){toast('Numero non valido');return}if(l[k].id===TEAM){toast('È già la squadra aperta');return}teamGo(l[k].id)});
+teamUI();
 document.getElementById('mus').addEventListener('click',function(){
   var c=prompt('IMPOSTAZIONI\n\nNome completo della nostra squadra.\nCompare sul tabellone della diretta WP Live.\nLascia vuoto per tornare a "'+US_DEF+'".',usName());if(c===null)return;
   c=c.trim().slice(0,40);if(c)DB.us=c;else delete DB.us;persist();usUI();toast('Nome della squadra: '+usName());if(S&&!VIEW)liveKick(true)});
@@ -1533,7 +1563,7 @@ function summaryShort(m){var k=analyze(m),pl=players(m),t=[];
   if(as.length)t.push('Assist: '+as.join(', '));
   return t.join('\n')}
 function summaryFull(m){var k=analyze(m),pl=players(m),t=[],O=m.opp||'avversari',diff=k.A-k.B;
-  t.push('AZZURRA U16'+(m.gio?' – '+m.gio:''));
+  t.push('AZZURRA '+TL().toUpperCase()+(m.gio?' – '+m.gio:''));
   t.push(fdate(m)+(m.place?' · '+m.place:''));
   t.push(hdr(m)+(m.done?(diff>0?' · Vittoria (+'+diff+')':diff<0?' · Sconfitta ('+diff+')':' · Pareggio'):' · in corso'));
   t.push('');t.push('Parziali: '+parz(m,k.P));
@@ -1610,12 +1640,14 @@ showHome();
   if(!navigator.onLine)document.getElementById('splmsg').textContent='Avvio senza connessione…';
   function hide(){if(done)return;done=true;setTimeout(function(){sp.style.opacity='0';setTimeout(function(){sp.style.display='none'},380)},Math.max(0,1300-(Date.now()-t0)))}
   setTimeout(hide,6000);
+  if(KPEND){var kp=KPEND;teamResolve(kp).then(function(id){var M={};try{M=JSON.parse(localStorage.getItem('wp_tmap')||'{}')}catch(e){}M[kp]=id;try{localStorage.setItem('wp_tmap',JSON.stringify(M))}catch(e){}
+      if(id!==TEAM){teamAdd(id,kp,DB.gh);return}KPEND=null;location.reload()},function(){hide();toast('Per aprire questa squadra la prima volta serve internet')});return}
   syncDistinte(!DB.pin).then(hide,hide);})();
 fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=125,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=126,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
