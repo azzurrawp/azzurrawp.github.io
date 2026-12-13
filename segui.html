@@ -300,7 +300,7 @@ body.ph-and .phpl button{border-radius:20px;background:#e3e9f8;color:#001b47}bod
   </footer>
 </div>
 <div id="season" style="position:fixed;inset:0;background:#eef2f8;z-index:9;display:none;flex-direction:column">
-  <header style="background:#0b3d91;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px"><h1 style="font-size:22px;flex:1">📊 Statistiche stagione e partite</h1><button class="btn" id="sclose" style="background:#455a64">Chiudi</button></header>
+  <header style="background:#0b3d91;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:12px"><h1 style="font-size:22px;flex:1">📊 Statistiche stagione e partite</h1><button class="btn" id="scls" style="background:#b26a00;display:none;white-space:nowrap">🏆 Classifica</button><button class="btn" id="sclose" style="background:#455a64">Chiudi</button></header>
   <div id="sbody" style="flex:1;overflow:auto;padding:14px 18px"></div>
 </div>
 <div id="bye" style="position:fixed;inset:0;background:#0b3d91;color:#fff;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:20px">
@@ -1438,13 +1438,15 @@ function classDash(){CLSown=false;var c=CLS;if(!c||!c.table)return '<div id="emp
   var u='';try{u=new Date(c.chk||c.upd).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){}
   return h+(CLSown?'<div class="note">* Risultato dalla nostra raccolta dati: la FIN non lo ha ancora inserito.</div>':'')+'<div class="note">Fonte: FIN Comitato Regionale Toscano – Settore Pallanuoto'+(u?' · dati letti il '+u:'')+' · <a href="'+esc(c.src||'https://www.federnuoto.toscana.it/Pallanuoto/Index_Pallanuoto.asp')+'" target="_blank" rel="noopener">pagina ufficiale</a></div>'}
 function showSeason(keep){setTimeout(rotCheck,0);var ms=DB.matches.filter(function(m){return m.log.length}).sort(function(a,b){return (a.date+a.time).localeCompare(b.date+b.time)});
-  var CO=!VIEW&&DSEL=='class',rv=ms.slice().reverse();if(CO){}else if(!rv.length)DSEL=null;else if(DSEL!='season'&&DSEL!='class'&&!ms.some(function(m){return m.id==DSEL}))DSEL=rv[0].id;clsLoad();
-  var tb=function(m){var d=(m.date||'').split('-');return '<button data-dsel="'+esc(m.id)+'" class="'+(DSEL==m.id?'on':'')+'">'+(m.home?'🏠 ':'🚌 ')+(d.length==3?d[2]+'/'+d[1]+' ':'')+'<span class="cA">Azzurra</span> vs <span class="cB">'+esc(m.opp||'?')+'</span> <b>'+resH(m)+'</b></button>'},sbt='<button data-dsel="season" class="'+(DSEL=='season'?'on':'')+'">Stagione</button>'+(!VIEW?'':'<button data-dsel="class" class="'+(DSEL=='class'?'on':'')+'">🏆 Classifica</button>');
+  var CO=DSEL=='class',rv=ms.slice().reverse();if(CO){}else if(!rv.length)DSEL=null;else if(DSEL!='season'&&DSEL!='class'&&!ms.some(function(m){return m.id==DSEL}))DSEL=rv[0].id;clsLoad();
+  var tb=function(m){var d=(m.date||'').split('-');return '<button data-dsel="'+esc(m.id)+'" class="'+(DSEL==m.id?'on':'')+'">'+(m.home?'🏠 ':'🚌 ')+(d.length==3?d[2]+'/'+d[1]+' ':'')+'<span class="cA">Azzurra</span> vs <span class="cB">'+esc(m.opp||'?')+'</span> <b>'+resH(m)+'</b></button>'},sbt='<button data-dsel="season" class="'+(DSEL=='season'?'on':'')+'">Stagione</button>';
   var tabs='<div id="dtabs">'+(rv.length?tb(rv[0]):'')+sbt+rv.slice(1).map(tb).join('')+'</div>';
-  if(!VIEW){var sh1=document.querySelector('#season h1');if(sh1)sh1.textContent=CO?'🏆 Classifica':'📊 Statistiche stagione e partite'}
+  var sh1=document.querySelector('#season h1');if(sh1)sh1.textContent=VIEW?(CO?'🏆 Azzurra U16 · Classifica':'📊 Azzurra U16 · Statistiche'):(CO?'🏆 Classifica':'📊 Statistiche stagione e partite');
+  var scb=document.getElementById('scls');if(scb){scb.style.display=VIEW?'':'none';scb.textContent=CO?'📊 Statistiche':'🏆 Classifica';scb.style.background=CO?'#6a1b9a':'#b26a00'}
   var h=CO?classDash():!ms.length?'<div id="empty">Nessuna statistica ancora registrata.</div>':tabs+(DSEL=='class'?classDash():DSEL=='season'?seasonDash(ms):matchDash(byId(DSEL)));
   var sb=document.getElementById('sbody'),st=sb.scrollTop;sb.innerHTML=h+'<div class="leg">© 2026 Azzurra WP Stat · Tutti i diritti riservati all’autore · Uso privato, vietati copia e uso commerciale</div>';sb.scrollTop=keep?st:0;document.getElementById('season').style.display='flex'}
 document.getElementById('sclose').addEventListener('click',function(){document.getElementById('season').style.display='none'});
+document.getElementById('scls').addEventListener('click',function(){DSEL=DSEL=='class'?null:'class';showSeason()});
 document.getElementById('sbody').addEventListener('click',function(e){var tq=e.target.closest('[data-tl]');if(tq){trOpen(tq.dataset.tl);return}var rf=e.target.closest('[data-ref]');if(rf){showRef(byId(rf.dataset.ref));return}var dd=e.target.closest('[data-dl]');if(dd){var q=dd.dataset.dl.split(':');if(q[0]=='s')dlSeason(q[1]);else dlMatch(q.slice(1,-1).join(':'),q[q.length-1]);return}var ds=e.target.closest('[data-dsel]');if(ds){DSEL=ds.dataset.dsel;showSeason();return}var c=e.target.closest('[data-live]');if(c){document.getElementById('season').style.display='none';openMatch(c.dataset.live)}});
 // ---------- referto (foto cifrata sul sito, copia locale per l'uso offline) ----------
 function showRef(m){if(m&&m.ref){pvRef(m);return}if(!m||!m.ref)return;var v=document.getElementById('refv'),im=document.getElementById('refi'),K='wp_ref_'+m.id;
@@ -1597,7 +1599,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=122,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=123,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
