@@ -366,13 +366,16 @@ if(VIEW)document.documentElement.classList.add('view');
 var TEAM='',KPEND=null;try{TEAM=localStorage.getItem('wp_team')||''}catch(e){}
 function teamKey(id){return 'wp_app_v2'+(id?'_'+id:'')}
 function teamList(){var l=[];try{l=JSON.parse(localStorage.getItem('wp_teams')||'[]')}catch(e){}if(!l.some(function(t){return t.id===''}))l.unshift({id:'',name:'U16'});return l}
-function teamReg(id,name){var l=teamList(),t=null;l.forEach(function(x){if(x.id===id)t=x});if(!t){t={id:id,name:name||'Squadra'};l.push(t)}else if(name)t.name=name;try{localStorage.setItem('wp_teams',JSON.stringify(l))}catch(e){}}
+function teamReg(id,name,repo){var l=teamList(),t=null;l.forEach(function(x){if(x.id===id)t=x});if(!t){t={id:id,name:name||'Squadra'};l.push(t)}else if(name)t.name=name;if(repo!==undefined)t.repo=repo;try{localStorage.setItem('wp_teams',JSON.stringify(l))}catch(e){}}
 function teamPin(id){try{var d=JSON.parse(localStorage.getItem(teamKey(id)));return (d&&d.pin)||''}catch(e){return ''}}
+// archivio separato: se in t/<id>/where.json c'è il nome di un altro archivio, i dati della squadra stanno lì (e il suo codice di pubblicazione vale solo lì)
+function teamRepo(id){var r='';teamList().forEach(function(t){if(t.id===id&&t.repo)r=t.repo});return r}
+function teamWhere(id){return fetch('t/'+id+'/where.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(w){return w&&/^[A-Za-z0-9._-]{1,80}$/.test(w.repo||'')?w.repo:''},function(){return ''})}
 function teamResolve(pin){if(!window.crypto||!crypto.subtle)return Promise.reject(0);
   return crypto.subtle.digest('SHA-256',new TextEncoder().encode('azzurrawp-team|'+pin)).then(function(h){var id=[].map.call(new Uint8Array(h),function(b){return ('0'+b.toString(16)).slice(-2)}).join('').slice(0,16);
-    return fetch('t/'+id+'/distinte.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?id:''})})}
+    return teamWhere(id).then(function(repo){if(repo){teamReg(id,null,repo);return id}return fetch('t/'+id+'/distinte.enc?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?id:''})})})}
 function teamGo(id){try{localStorage.setItem('wp_team',id)}catch(e){}location.reload()}
-function teamAdd(id,pin,gh){var d=null;try{d=JSON.parse(localStorage.getItem(teamKey(id)))}catch(e){}if(!d||!d.matches)d={matches:[],mute:false};d.pin=pin;d.encv='';d.statv='';if(!d.gh&&gh)d.gh=gh;
+function teamAdd(id,pin,gh){var d=null;try{d=JSON.parse(localStorage.getItem(teamKey(id)))}catch(e){}if(!d||!d.matches)d={matches:[],mute:false};d.pin=pin;d.encv='';d.statv='';if(!d.gh&&gh&&!teamRepo(id))d.gh=gh;
   try{localStorage.setItem(teamKey(id),JSON.stringify(d))}catch(e){}teamReg(id);teamGo(id)}
 // link con il codice (#k=…): si apre la squadra giusta; un codice mai visto su questo dispositivo viene prima riconosciuto (serve internet)
 (function(){try{var km=location.hash.match(/k=([0-9A-Za-z]+)/);if(!km)return;var pin=km[1],hit=null;
@@ -380,7 +383,7 @@ function teamAdd(id,pin,gh){var d=null;try{d=JSON.parse(localStorage.getItem(tea
   if(hit===null){var M={};try{M=JSON.parse(localStorage.getItem('wp_tmap')||'{}')}catch(e){}if(M.hasOwnProperty(pin))hit=M[pin]}
   if(hit!==null){if(hit!==TEAM){TEAM=hit;try{localStorage.setItem('wp_team',hit)}catch(e){}}return}
   KPEND=pin}catch(e){}})();
-var N=15,KEY=teamKey(TEAM),TBASE=TEAM?'t/'+TEAM+'/':'',TKP=TEAM?TEAM+'_':'',F=['g','gu','a','au','e','ts'],TS_FROM='2026-12-12';function tsOn(m){return (m.date||'')>=TS_FROM}function isGK(i){return i==0||i==12}function tsL(i){return isGK(i)?'Parata':'Tiro sbagliato/parato'}function shCell(t){var a=[];if(t.sg+t.ts)a.push(t.sg+' / '+(t.sg+t.ts));if(t.sv||t.gc)a.push(t.sk+t.gc&&t.sk==t.sv?t.sv+' / '+(t.sk+t.gc)+' parate':t.sv+(t.sv==1?' parata':' parate')+(t.sk+t.gc?' ('+t.sk+' / '+(t.sk+t.gc)+' dalla 6ª g.)':''));return a.join(' · ')||'–'}function gkNow(m){m=m||S;if(!m||!m.log)return -1;for(var k=m.log.length-1;k>=0;k--)if(m.log[k][0]=='pk')return m.log[k][1];return -1}
+var N=15,KEY=teamKey(TEAM),TREPO=TEAM?teamRepo(TEAM):'',TBASE=TREPO?'/'+TREPO+'/':TEAM?'t/'+TEAM+'/':'',TAPI='https://api.github.com/repos/azzurrawp/'+(TREPO||'azzurrawp.github.io')+'/contents/'+(TREPO?'':TEAM?'t/'+TEAM+'/':''),TKP=TEAM?TEAM+'_':'',F=['g','gu','a','au','e','ts'],TS_FROM='2026-12-12';function tsOn(m){return (m.date||'')>=TS_FROM}function isGK(i){return i==0||i==12}function tsL(i){return isGK(i)?'Parata':'Tiro sbagliato/parato'}function shCell(t){var a=[];if(t.sg+t.ts)a.push(t.sg+' / '+(t.sg+t.ts));if(t.sv||t.gc)a.push(t.sk+t.gc&&t.sk==t.sv?t.sv+' / '+(t.sk+t.gc)+' parate':t.sv+(t.sv==1?' parata':' parate')+(t.sk+t.gc?' ('+t.sk+' / '+(t.sk+t.gc)+' dalla 6ª g.)':''));return a.join(' · ')||'–'}function gkNow(m){m=m||S;if(!m||!m.log)return -1;for(var k=m.log.length-1;k>=0;k--)if(m.log[k][0]=='pk')return m.log[k][1];return -1}
 function gkUI(){[0,12].forEach(function(i){var el=document.getElementById('n'+i);if(el)el.classList.toggle('gkin',!!S&&gkNow(S)===i)})}
 function gkSet(i,at){if(!S||S.done||gkNow(S)===i)return;var e=['pk',i,S.per,Date.now()];if(at!=null&&S.log[at]){e[3]=S.log[at][3]-1;e[2]=S.log[at][2];S.log.splice(at,0,e)}else S.log.push(e);
   totals();save();document.getElementById('last').textContent='✓ In porta: '+nm(i)+' · '+S.per+'T';if(PH)phKick()}
@@ -467,7 +470,7 @@ function encrypt(obj,pin){var c=crypto.subtle,salt=crypto.getRandomValues(new Ui
   .then(function(k){return c.deriveKey({name:'PBKDF2',salt:salt,iterations:IT,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt'])})
   .then(function(key){return c.encrypt({name:'AES-GCM',iv:iv},key,new TextEncoder().encode(JSON.stringify(obj)))})
   .then(function(ct){return {v:1,it:IT,salt:u8b64(salt),iv:u8b64(iv),data:u8b64(new Uint8Array(ct))}})}
-var API='https://api.github.com/repos/azzurrawp/azzurrawp.github.io/contents/'+TBASE+'stats.enc',busy=false;
+var API=TAPI+'stats.enc',busy=false;
 function publish(manual){
   if(!DB.gh){if(manual)toast('Pubblicazione non attiva su questo dispositivo');return}
   if(!DB.pin){if(manual)toast('Inserisci prima il codice squadra');return}
@@ -1366,7 +1369,7 @@ function upImage(file,k){return new Promise(function(ok,ko){var u=URL.createObje
     else{var z=Math.min(1,1800/Math.max(w,h));c.width=Math.round(w*z);c.height=Math.round(h*z)}
     var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))}catch(e){ko()}};im.src=u})}
 function upSend(){if(UPB)return;var q=upQ();if(!q.length||!DB.gh||!DB.pin||!navigator.onLine)return;var it=q[0],m=byId(it.id);if(!m){q.shift();upQset(q);upSend();return}
-  UPB=true;var path=TBASE+(it.k=='ref'?'referti/':'foto/')+encodeURIComponent(it.id)+'.enc',url='https://api.github.com/repos/azzurrawp/azzurrawp.github.io/contents/'+path,H={Authorization:'Bearer '+DB.gh,Accept:'application/vnd.github+json'};
+  UPB=true;var path=(it.k=='ref'?'referti/':'foto/')+encodeURIComponent(it.id)+'.enc',url=TAPI+path,H={Authorization:'Bearer '+DB.gh,Accept:'application/vnd.github+json'};
   encrypt({img:it.img},DB.pin).then(function(enc){return fetch(url+'?t='+Date.now(),{headers:H,cache:'no-store'}).then(function(r){return r.status==404?{}:r.json()}).then(function(cur){
       var who={name:'Azzurra WP',email:'azzurrawp@users.noreply.github.com'},body={message:(it.k=='ref'?'Referto caricato ':'Foto di squadra caricata ')+new Date().toLocaleString('it-IT'),content:btoa(JSON.stringify(enc)),author:who,committer:who};if(cur.sha)body.sha=cur.sha;
       return fetch(url,{method:'PUT',headers:H,body:JSON.stringify(body)})})})
@@ -1640,6 +1643,8 @@ showHome();
   if(!navigator.onLine)document.getElementById('splmsg').textContent='Avvio senza connessione…';
   function hide(){if(done)return;done=true;setTimeout(function(){sp.style.opacity='0';setTimeout(function(){sp.style.display='none'},380)},Math.max(0,1300-(Date.now()-t0)))}
   setTimeout(hide,6000);
+  // una squadra nata come cartella può essere spostata in un archivio suo: il dispositivo se ne accorge qui (il vecchio codice di pubblicazione lì non vale più)
+  if(TEAM&&!TREPO&&!KPEND&&navigator.onLine)teamWhere(TEAM).then(function(repo){if(!repo)return;teamReg(TEAM,null,repo);if(DB.gh){DB.gh='';persist()}location.reload()});
   if(KPEND){var kp=KPEND;teamResolve(kp).then(function(id){var M={};try{M=JSON.parse(localStorage.getItem('wp_tmap')||'{}')}catch(e){}M[kp]=id;try{localStorage.setItem('wp_tmap',JSON.stringify(M))}catch(e){}
       if(id!==TEAM){teamAdd(id,kp,DB.gh);return}KPEND=null;location.reload()},function(){hide();toast('Per aprire questa squadra la prima volta serve internet')});return}
   syncDistinte(!DB.pin).then(hide,hide);})();
@@ -1647,7 +1652,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=126,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=127,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
