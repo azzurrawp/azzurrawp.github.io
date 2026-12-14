@@ -63,12 +63,21 @@ body.ontv button:focus,body.ontv input:focus{outline:4px solid #FFD60A;outline-o
 const CFG = [{"s": "rkW6M18v+SFZf/gva3+f3w==", "iv": "AwbYOX61m+ImzUtM", "d": "RbU2Ddf63PkqXj3MLd6jXfKUrNYMG/2bCbiGlP0fhYAdquQB3dQPUW237b4HqPE3Rmh+63UaA3dJ7c5A1Q2Mb0F3jScfQkMX15GtVgMSz8iMvPl0VWo38k2o9za9bYya3f7i6xqA8Z8KRfkndw/dmijFPf/W9wQGsF9JeCWBO/ehy5NrK+U1IzcLPLm1ibydkqCSFFbIXPBKF/nTw6oIasjFFdMAC8QDmqshgqjxpfUAKGvdVg6SjKSDLOlhUumBk5tY0wx8bjTrpP3rdTDH9ZAz37HFMUfNip/OEnfrysk+APW7Fdr8J7Ae4m7P3qx2FF33DGm0eUmYd8Mslfy0Yf5pltpg0itRVSfTbZ+h5NLkbn1cjI+HpXF7wObPMLeusI3ZkSsFUOjPvoKivalktTCi2ZqyDTZQ9M90a9tvoWLehpLKyMUMBA=="}];
 const $ = id => document.getElementById(id);
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+// 0.13.58 (WP Live): l'indirizzo può arrivare dentro il link (#k=codice&c=…), cifrato dall'app con lo stesso
+// metodo: così ogni regista usa i propri account senza modificare questa pagina.
+const b64u = s => b64(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+function linkCfg() {
+  const m = location.hash.match(/[#&]c=([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try { const a = b64u(m[1]); return {s: a.slice(0, 16), iv: a.slice(16, 28), d: a.slice(28), raw: true}; } catch (e) { return null; }
+}
+const LINKCFG = linkCfg();
 async function openCfg(code) {
-  for (const c of CFG) {
+  for (const c of (LINKCFG ? [LINKCFG] : []).concat(CFG)) {
     try {
       const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
-      const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(c.s), iterations: 150000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
-      const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(c.iv)}, key, b64(c.d));
+      const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: c.raw ? c.s : b64(c.s), iterations: 150000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+      const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: c.raw ? c.iv : b64(c.iv)}, key, c.raw ? c.d : b64(c.d));
       return JSON.parse(new TextDecoder().decode(plain));
     } catch (e) {}
   }
@@ -197,12 +206,12 @@ async function loop() {
 async function enter(code) {
   code = (code || '').trim().toUpperCase();
   if (!code) return;
-  if (!CFG.length) { $('err').textContent = 'La diretta non è ancora attiva.'; return; }
+  if (!CFG.length && !LINKCFG) { $('err').textContent = 'La diretta non è ancora attiva.'; return; }
   $('err').textContent = 'Controllo il codice…';
   const cfg = await openCfg(code);
   if (!cfg || !(cfg.hls || (cfg.sources && cfg.sources.length))) { $('err').textContent = 'Codice non valido.'; return; }
   srcs = cfg.sources ? cfg.sources.map(x => x.hls) : [cfg.hls];
-  history.replaceState(null, '', '#k=' + encodeURIComponent(code));
+  history.replaceState(null, '', '#k=' + encodeURIComponent(code) + (LINKCFG ? '&c=' + location.hash.match(/[#&]c=([A-Za-z0-9_-]+)/)[1] : ''));
   $('gate').style.display = 'none'; $('player').style.display = 'block'; tvHelp();
   loop();
 }
