@@ -1461,7 +1461,8 @@ function clsSame(a,b){var A=clsKey(a),B=clsKey(b);if(!A||!B)return false;var ca=
   var sh=ta.length<=tb.length?ta:tb,lg=sh===ta?cb:ca;return sh.every(function(w){return lg.indexOf(w)>=0})}
 function matchT(m){if(!CLS||!CLS.days||!m||!m.date||!m.opp)return '';var n=0;CLS.days.forEach(function(d){(d.m||[]).forEach(function(x){if(n||x.date!==m.date)return;var o=clsAz(x.home)?x.away:clsAz(x.away)?x.home:null;if(o&&clsSame(o,m.opp))n=d.n})});if(!n)return '';
   var nm=String(CLS.name||''),f=nm.match(/^(.*?)\s*(\d+)\s*[ªa°^]?\s*fase/i),g=nm.match(/girone\s+([A-Za-z0-9]+)/i),cat=(f?f[1]:nm.split('·')[0]).replace(/[·\-–\s]+$/,'').trim(),ph=f?+f[2]:1;if(!cat)return '';
-  return ('Campionato '+cat+' FIN'+(ph>=2?' · '+ph+'ª fase':'')+' · '+n+'ª giornata'+(g?' · Girone '+(g[1].length==1?g[1].toUpperCase():g[1]):'')).slice(0,60)}
+  var tl=(ph>=2?' · '+ph+'ª fase':'')+' · '+n+'ª giornata'+(g?' · Girone '+(g[1].length==1?g[1].toUpperCase():g[1]):''),t='Campionato '+cat+' FIN TOSCANA'+tl;if(t.length>60)t='Campionato '+cat+' FIN'+tl;
+  return t.slice(0,60)}
 function tApply(m){if(VIEW||!m||!CLS)return false;var t=matchT(m);if(t){if(m.t===t)return false;m.t=t}else{if(m.t===undefined)return false;delete m.t}persist();return true}
 function clsD(m){var d=(m.date||'').split('-');if(d.length!=3)return '';var g='';try{g=new Date(m.date+'T12:00').toLocaleDateString('it-IT',{weekday:'short'})+' '}catch(e){}return g+d[2]+'/'+d[1]+(m.time?' · '+m.time:'')}
 function clsAz(t){return /azzurra/i.test(t||'')}
@@ -1655,7 +1656,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=127,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=128,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
