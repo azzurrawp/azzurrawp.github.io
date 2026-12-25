@@ -958,10 +958,12 @@ sb.addEventListener('click',function(){DB.mute=!DB.mute;sbu();persist();if(!DB.m
 // lavagnetta tattica: solo tablet, tutto in locale (schemi separati per squadra), non tocca mai i dati della partita
 var LAV=(function(){
   var K='wp_lav'+(TEAM?'_'+TEAM:''),$=function(i){return document.getElementById(i)},box=$('lav'),svg=$('lvs'),U=46,X0=66,Y0=62,W=20,H=12.5,tool='s',col='#1a73e8',undo=[],drag=null,D,msgT;
-  function init(){var o=[];[[10,11.7],[2.8,4.7],[5.2,7.2],[10.1,8.2],[14.8,7.2],[17.2,4.7],[10,3]].forEach(function(p,i){o.push({k:'a',n:i+1,x:p[0],y:p[1]})});
-    [[10,.55],[4.2,3.5],[6.6,5.3],[10,5.9],[13.4,5.3],[15.8,3.5],[11.2,2.9]].forEach(function(p,i){o.push({k:'d',n:i+1,x:p[0],y:p[1]})});o.push({k:'b',x:8.9,y:7.8});return {t:o,l:[]}}
+  var NN=['P',5,4,3,2,1,6]; // posizioni: P portiere, guardando la porta 1 ala destra … 5 ala sinistra, 6 centroboa
+  function init(){var o=[];[[10,11.7],[2.8,4.7],[5.2,7.2],[10.1,8.2],[14.8,7.2],[17.2,4.7],[10,3]].forEach(function(p,i){o.push({k:'a',n:NN[i],x:p[0],y:p[1]})});
+    [[10,.55],[4.2,3.5],[6.6,5.3],[10,5.9],[13.4,5.3],[15.8,3.5],[11.2,2.9]].forEach(function(p,i){o.push({k:'d',n:NN[i],x:p[0],y:p[1]})});o.push({k:'b',x:8.9,y:7.8});return {t:o,l:[]}}
   try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
-  if(!D||!D.c||!D.c.t||!D.c.l||!D.s)D={c:init(),s:[],cur:''};
+  if(!D||!D.c||!D.c.t||!D.c.l||!D.s)D={c:init(),s:[],cur:'',v:2};
+  if(D.v!==2){[D.c].concat(D.s.map(function(x){return x.c})).forEach(function(c){c.t.forEach(function(t){if(t.k!='b')t.n=t.n<=7?NN[t.n-1]:t.n-1})});D.v=2;save()}
   var cp=function(o){return JSON.parse(JSON.stringify(o))};
   function save(){try{localStorage.setItem(K,JSON.stringify(D));return true}catch(e){return false}}
   function push(b){undo.push(b||{c:cp(D.c),cur:D.cur});if(undo.length>60)undo.shift()}
@@ -1013,7 +1015,7 @@ var LAV=(function(){
     else if(a.lx){if(!b.classList.contains('s')){list(+a.lx);return}var r=D.s.splice(+a.lx,1)[0];if(D.cur==r.n)D.cur='';save();title();list()}});
   box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||$('lvd').contains(b))return;var a=b.dataset;
     if(a.lt){tool=a.lt;ui()}else if(a.lc){col=a.lc;if(tool=='s'||tool=='g')tool='f';ui()}
-    else if(a.la){push();var u={},n=1;D.c.t.forEach(function(t){if(t.k==a.la)u[t.n]=1});while(u[n])n++;var x=a.la=='a'?8.6:11.4,y=10.2;while(near([x,y],.9)>=0&&x>1&&x<19)x+=a.la=='a'?-1.1:1.1;D.c.t.push({k:a.la,n:n,x:+x.toFixed(2),y:y});tool='s';done()}
+    else if(a.la){push();var u={},n=1;D.c.t.forEach(function(t){if(t.k==a.la)u[t.n]=1});while(u[n]&&n<7)n++;if(n==7){if(!u.P)n='P';else while(u[n])n++}var x=a.la=='a'?8.6:11.4,y=10.2;while(near([x,y],.9)>=0&&x>1&&x<19)x+=a.la=='a'?-1.1:1.1;D.c.t.push({k:a.la,n:n,x:+x.toFixed(2),y:y});tool='s';done()}
     else if(b.id=='lvb'){push();D.c.t=D.c.t.filter(function(t){return t.k!='b'});D.c.t.push({k:'b',x:10,y:6.8});done()}
     else if(b.id=='lvc'){push();D.c.l=[];done()}
     else if(b.id=='lvr'){push();D.c=init();D.cur='';tool='s';done();title()}
@@ -1745,7 +1747,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=130,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=131,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
