@@ -980,7 +980,12 @@ var LAV=(function(){
     return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+f(mx)+'" y2="'+f(my)+'" '+o+(l.m=='p'?' stroke-dasharray="13 9"':'')+'/><path d="M'+b[0]+' '+b[1]+'L'+f(mx-uy*11)+' '+f(my+ux*11)+'L'+f(mx+uy*11)+' '+f(my-ux*11)+'Z" fill="'+c+'"/>'}
   function tok(t,i){var x=px(t.x),y=py(t.y);if(t.k=='b')return '<g data-i="'+i+'"><circle cx="'+x+'" cy="'+y+'" r="14" fill="#f7c21c" stroke="#7d5e00" stroke-width="2.5"/><path d="M'+(x-13)+' '+(y-3)+'q13 9 26 0M'+(x-4)+' '+(y-13)+'q-5 13 3 26" fill="none" stroke="#7d5e00" stroke-width="1.6"/></g>';
     return '<g data-i="'+i+'"><circle cx="'+x+'" cy="'+y+'" r="22" fill="'+(t.k=='a'?'#1a73e8':'#e04458')+'" stroke="#fff" stroke-width="3"/><text x="'+x+'" y="'+(y+7)+'" text-anchor="middle" font-size="21" font-weight="700" fill="#fff">'+t.n+'</text></g>'}
-  function draw(){svg.innerHTML=FIELD+D.c.l.map(stroke).join('')+(drag&&drag.l?stroke(drag.l):'')+D.c.t.map(tok).join('')}
+  // numero d'ordine su frecce e passaggi (dal secondo in poi); si sposta lungo la freccia se a metà c'è una pedina
+  function nums(){var A=D.c.l.concat(drag&&drag.l?[drag.l]:[]).filter(function(l){return l.m!='m'}),B=[];if(A.length<2)return '';
+    return A.map(function(l,i){var a=l.p[0],b=l.p[1],dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1,best=null,bd=-9,F=n<2.6?[[.5,.6],[.5,-.6],[.8,.6],[.8,-.6],[1,.6],[1,-.6]]:[[.5,0],[.4,0],[.6,0],[.3,0],[.65,0]];F.some(function(k){var q=[a[0]+dx*k[0]-dy/n*k[1],a[1]+dy*k[0]+dx/n*k[1]],d=9;
+        D.c.t.forEach(function(t){d=Math.min(d,Math.hypot(t.x-q[0],t.y-q[1])-.85)});B.forEach(function(z){d=Math.min(d,Math.hypot(z[0]-q[0],z[1]-q[1])-.7)});if(d>bd||!best){bd=d;best=q}return d>=0});
+      B.push(best);var x=px(best[0]),y=py(best[1]);return '<g class="lvnum"><circle cx="'+x+'" cy="'+y+'" r="14" fill="#fff" stroke="'+l.c+'" stroke-width="3"/><text x="'+x+'" y="'+(y+6)+'" text-anchor="middle" font-size="17" font-weight="800" fill="'+l.c+'">'+(i+1)+'</text></g>'}).join('')}
+  function draw(){svg.innerHTML=FIELD+D.c.l.map(stroke).join('')+(drag&&drag.l?stroke(drag.l):'')+D.c.t.map(tok).join('')+nums()}
   function ui(){[].forEach.call(box.querySelectorAll('[data-lt]'),function(b){b.classList.toggle('on',b.dataset.lt==tool)});[].forEach.call(box.querySelectorAll('[data-lc]'),function(b){b.classList.toggle('on',b.dataset.lc==col)});$('lvu').disabled=!undo.length;$('lvc').disabled=!D.c.l.length}
   function done(){save();draw();ui()}
   function pt(e){var m=svg.getScreenCTM();if(!m)return null;var q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return [(q.x-X0)/U,(q.y-Y0)/U]}
@@ -1747,7 +1752,7 @@ fetchStats();livePoll();viewAuto();
 window.addEventListener('online',function(){syncDistinte(false);livePoll()});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState=='visible')livePoll()});
 // aggiornamenti: controlla a ogni riapertura; la nuova versione si carica da sola quando si è nell'elenco partite (mai durante la registrazione)
-var APPV=131,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
+var APPV=132,swReg=null,swReload=false;document.getElementById('appv').textContent='Versione '+APPV;document.getElementById('appv').dataset.b=document.getElementById('appv').textContent;fitH.h=0;fitH();
 if('serviceWorker' in navigator&&!VIEW){var hadCtrl=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(function(r){swReg=r}).catch(function(){});
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&swReg)swReg.update().catch(function(){})});
